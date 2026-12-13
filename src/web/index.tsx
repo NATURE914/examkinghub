@@ -3,6 +3,7 @@ import { Layout } from './layout'
 import { HomePage } from './public/home'
 import { InfoPage, information } from './public/info'
 import { ServicesPage } from './public/services'
+import { webAdminRoutes } from './admin/routes'
 import { accountRoutes } from './auth/routes'
 import { webOrderRoutes } from './orders/routes'
 import { checkoutRoutes } from './checkout/routes'
@@ -20,6 +21,7 @@ export const webRoutes = new Hono()
   .route('/', checkoutRoutes)
   .route('/', accountRoutes)
   .route('/', webOrderRoutes)
+  .route('/', webAdminRoutes)
 
 for (const [path, content] of Object.entries(information)) {
   webRoutes.get(path, c => c.html(<Layout title={content.title} active={path}><InfoPage {...content} /></Layout>))

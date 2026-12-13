@@ -16,6 +16,7 @@ export function returnPath(value: unknown) {
   if (typeof value !== 'string') return '/orders'
   const [root, page, id, extra] = value.split('/')
   if (root !== '' || extra !== undefined) return '/orders'
+  if (page === 'admin' && (!id || id === 'services')) return value
   if (page === 'checkout' && id && draftIdPattern.test(id)) return value
   if (page === 'orders' && (!id || orderIdPattern.test(id))) return value
   return '/orders'

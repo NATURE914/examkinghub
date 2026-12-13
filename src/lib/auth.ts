@@ -5,6 +5,11 @@ import { openAPI } from "better-auth/plugins"
 
 
 export const auth = betterAuth({
+    user: {
+        additionalFields: {
+            role: { type: ["user", "admin"], required: false, defaultValue: "user", input: false },
+        },
+    },
     database: prismaAdapter(db, {
         provider: "mongodb",
     }),

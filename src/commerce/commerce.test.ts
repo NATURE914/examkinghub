@@ -11,7 +11,7 @@ const orderStore = {
   create: mock(),
   updateMany: mock(),
 }
-const serviceStore = { findUnique: mock(), upsert: mock() }
+const serviceStore = { findUnique: mock(), findMany: mock(), upsert: mock() }
 mock.module('../lib/db', () => ({
   db: new Proxy(db, {
     get(target, property, receiver) {
@@ -471,14 +471,12 @@ test('JAMB checks the selection before looking up pricing and distinguishes miss
 
 test('an admin can activate JAMB with the default package price and no per-subject price', async () => {
   const { auth } = await import('../lib/auth')
-  const session = spyOn(auth.api, 'getSession').mockResolvedValue({ user: { id: 'jamb-admin' } } as never)
-  const previous = process.env.COMMERCE_ADMIN_IDS
+  const session = spyOn(auth.api, 'getSession').mockResolvedValue({ user: { id: 'jamb-admin', role: 'admin' } } as never)
   const inviteUrl = 'https://chat.whatsapp.com/example'
   const submit = (config: object) => app.request('/api/admin/services/jamb', {
     method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(config),
   })
   try {
-    process.env.COMMERCE_ADMIN_IDS = 'jamb-admin'
     serviceStore.findUnique.mockResolvedValue(null)
     serviceStore.upsert.mockImplementation(async ({ create }) => create)
     expect((await submit({ inviteUrl, perSubjectKobo: 100 })).status).toBe(400)
@@ -489,7 +487,45 @@ test('an admin can activate JAMB with the default package price and no per-subje
     session.mockRestore()
     serviceStore.findUnique.mockReset()
     serviceStore.upsert.mockReset()
-    if (previous === undefined) delete process.env.COMMERCE_ADMIN_IDS
-    else process.env.COMMERCE_ADMIN_IDS = previous
+  }
+})
+
+test('frontend admin pages and form mutations require the admin role', async () => {
+  const { auth } = await import('../lib/auth')
+  const session = spyOn(auth.api, 'getSession').mockResolvedValue(null)
+  const origin = new URL(process.env.BETTER_AUTH_URL || process.env.COMMERCE_API_ORIGIN || 'http://localhost').origin
+  const send = (path: string, post = false, requestOrigin = origin) => app.request(origin + path, post ? {
+    method: 'POST', headers: { Origin: requestOrigin },
+    body: new URLSearchParams({ bundleNaira: '45000', inviteUrl: 'https://chat.whatsapp.com/example' }),
+  } : undefined)
+
+  try {
+    const anonymous = await send('/admin')
+    expect(anonymous.status).toBe(303)
+    expect(anonymous.headers.get('Location')).toBe('/sign-in?next=%2Fadmin%2Fservices')
+    for (const role of [undefined, 'user']) {
+      session.mockResolvedValue({ user: { id: 'customer', role } } as never)
+      expect((await send('/admin/services')).status).toBe(403)
+      expect((await send('/admin/services/jamb', true)).status).toBe(403)
+      expect((await send('/api/admin/services')).status).toBe(403)
+    }
+    expect(serviceStore.findMany).not.toHaveBeenCalled()
+    expect(serviceStore.upsert).not.toHaveBeenCalled()
+
+    session.mockResolvedValue({ user: { id: 'administrator', role: 'admin' } } as never)
+    serviceStore.findMany.mockResolvedValue([{ id: 'jamb', bundleKobo: 4_500_000, inviteUrl: 'https://chat.whatsapp.com/example' }])
+    const page = await send('/admin/services')
+    expect(page.status).toBe(200)
+    expect(page.headers.get('Cache-Control')).toBe('private, no-store')
+    expect(await page.text()).toContain('value="45000"')
+    expect((await send('/admin/services/jamb', true, 'https://other.example')).status).toBe(403)
+    serviceStore.findUnique.mockResolvedValue(null)
+    serviceStore.upsert.mockImplementation(async ({ create }) => create)
+    expect((await send('/admin/services/jamb', true)).headers.get('Location')).toBe('/admin/services?saved=jamb')
+  } finally {
+    session.mockRestore()
+    serviceStore.findMany.mockReset()
+    serviceStore.findUnique.mockReset()
+    serviceStore.upsert.mockReset()
   }
 })

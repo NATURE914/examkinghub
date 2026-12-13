@@ -5,6 +5,6 @@ export function getSession(c: Context) {
   return auth.api.getSession({ headers: c.req.raw.headers })
 }
 
-export function isAdmin(userId: string) {
-  return (process.env.COMMERCE_ADMIN_IDS ?? '').split(',').map(id => id.trim()).includes(userId)
+export function isAdmin(user: { role?: string | null }) {
+  return user.role === 'admin'
 }

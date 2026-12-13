@@ -19,8 +19,11 @@ the intended database to create the commerce collections and indexes. Start
 the API with `bun run dev` and the Gmail worker separately with
 `bun run worker:invite-email`.
 
-Set `COMMERCE_ADMIN_IDS` to a comma-separated list of existing Better Auth
-user IDs. Start with a Paystack test secret in `PAYSTACK_SECRET_KEY`.
+Set the chosen account's `role` to `admin` in Atlas Data Explorer on the
+Better Auth `user` collection, then sign in and visit `/admin/services`.
+Accounts without a role have customer access. For deployments using the previous
+`COMMERCE_ADMIN_IDS` setting, assign the role to those accounts before switching
+to this version. Start with a Paystack test secret in `PAYSTACK_SECRET_KEY`.
 Set `COMMERCE_API_ORIGIN` to the externally reachable HTTPS API origin and
 configure Paystack to deliver events to `/api/paystack/webhook` on that
 origin. Set `PAYSTACK_WEBHOOK_SECRET` when using Paystack's timestamped
