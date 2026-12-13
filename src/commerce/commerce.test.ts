@@ -21,6 +21,8 @@ mock.module('../lib/db', () => ({
     },
   }),
 }))
+const sendInvite = mock(async () => {})
+mock.module('./invite-email', () => ({ createInviteMailer: () => sendInvite }))
 const { default: app } = await import('../main.js')
 
 const pricing = { perSubjectKobo: 150_000, bundleKobo: 650_000 }
@@ -149,6 +151,36 @@ test('concurrent confirmations queue one email and retain the paid order', async
     readConfirmed.mockRestore()
     updateOrder.mockRestore()
     fetchPayment.mockRestore()
+  }
+})
+
+test('confirming a paid order sends its queued invite email', async () => {
+  const { confirmPayment } = await import('./orders.js')
+  const reference = 'EK-12345678-1234-1234-1234-123456789012'
+  const order = {
+    id: 'mail-order', reference, email: 'buyer@example.com', serviceId: 'neco', status: 'paid',
+    emailStatus: 'queued', emailAttempts: 0, emailDueAt: new Date(0),
+  }
+  const statuses: string[] = []
+  const readOrder = orderStore.findUnique.mockImplementation(async () => ({ ...order }) as never)
+  const readDue = orderStore.findFirst.mockImplementationOnce(async () => ({ ...order }) as never)
+  const updateOrder = orderStore.updateMany.mockImplementation(async (args: { data: { emailStatus?: string } }) => {
+    if (args.data.emailStatus) statuses.push(args.data.emailStatus)
+    return { count: 1 }
+  })
+  const config = serviceStore.findUnique.mockResolvedValue({ inviteUrl: 'https://chat.whatsapp.com/example' })
+  sendInvite.mockClear()
+
+  try {
+    expect((await confirmPayment(reference))?.status).toBe('paid')
+    expect(sendInvite).toHaveBeenCalledTimes(1)
+    expect(sendInvite.mock.calls[0]).toEqual([expect.objectContaining({ id: order.id }), 'NECO Support', 'https://chat.whatsapp.com/example'] as never)
+    expect(statuses).toEqual(['sending', 'sent'])
+  } finally {
+    readOrder.mockRestore()
+    readDue.mockReset()
+    updateOrder.mockRestore()
+    config.mockReset()
   }
 })
 

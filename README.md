@@ -33,7 +33,12 @@ when the frontend confirmation page is available.
 
 For Gmail, supply the mail account and Gmail OAuth2 credentials through the
 `GMAIL_*` variables. The refresh token must authorize SMTP for the sender.
-The worker retries sends up to five times. Terminal failures appear as
+The invite email is sent in the same request that confirms the payment
+(Paystack webhook, payment return, or status check), so no worker is needed on
+Vercel. Failed sends are retried with backoff on later confirmations and by the
+daily Vercel cron job (`/api/cron/invite-emails`, authorized with
+`CRON_SECRET`). On an always-on host the worker can also drain the queue.
+Sends are attempted up to five times. Terminal failures appear as
 `emailStatus: "failed"` on the order record. Paid invites remain available
 through the API during email outages.
 

@@ -2,6 +2,7 @@ import { Hono } from 'hono'
 import { commerceOperation } from './docs.js'
 import { confirmPayment, PaymentMismatchError } from './orders.js'
 import { verifyWebhook } from './paystack.js'
+import { deliverInvites } from './invite-delivery.js'
 
 const referencePattern = /^EK-[a-f0-9-]{36}$/
 
@@ -56,4 +57,10 @@ export const paymentsRoutes = new Hono()
       }
       return c.json({ error: 'Payment verification unavailable' }, 503)
     }
+  })
+  .get('/api/cron/invite-emails', async c => {
+    const secret = process.env.CRON_SECRET
+    if (!secret || c.req.header('Authorization') !== `Bearer ${secret}`) return c.json({ error: 'Unauthorized' }, 401)
+    await deliverInvites({ limit: 20 })
+    return c.body(null, 204)
   })

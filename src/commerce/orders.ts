@@ -1,5 +1,6 @@
 import { db } from '../lib/db.js'
 import type { Order } from '../generated/prisma/client.js'
+import { deliverInvites } from './invite-delivery.js'
 import { initializePayment, matchesOrder, PaystackError, verifyPayment, type VerifiedTransaction } from './paystack.js'
 
 export class PaymentMismatchError extends Error {
@@ -18,9 +19,17 @@ async function lookupPayment(reference: string) {
 }
 
 export async function confirmPayment(reference: string) {
-  const order = await db.order.findUnique({ where: { reference } })
-  if (!order || order.status === 'paid') return order
-  const payment = await lookupPayment(reference)
+  const found = await db.order.findUnique({ where: { reference } })
+  const order = !found || found.status === 'paid' ? found : await settle(found)
+  // Send the invite email in this request: on Vercel there is no background worker.
+  if (order?.status === 'paid' && (order.emailStatus === 'queued' || order.emailStatus === 'sending')) {
+    await deliverInvites({ orderId: order.id })
+  }
+  return order
+}
+
+async function settle(order: Order) {
+  const payment = await lookupPayment(order.reference)
   return payment ? recordPayment(order, payment) : order
 }
 
