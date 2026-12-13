@@ -21,7 +21,7 @@ mock.module('../lib/db', () => ({
     },
   }),
 }))
-const { default: app } = await import('../index.js')
+const { default: app } = await import('../main.js')
 
 const pricing = { perSubjectKobo: 150_000, bundleKobo: 650_000 }
 const jamb = ['english-language', 'physics', 'chemistry', 'biology']

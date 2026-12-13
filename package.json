@@ -1,7 +1,7 @@
 {
   "name": "examking-server",
   "scripts": {
-    "dev": "bun run --hot src/index.ts",
+    "dev": "bun run --hot src/main.ts",
     "check": "tsc --noEmit",
     "test": "bun test",
     "worker:invite-email": "bun run src/commerce/invite-email.worker.ts",
