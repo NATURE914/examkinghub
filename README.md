@@ -97,3 +97,14 @@ origin and set both Google sign-in credentials.
 Start the invite email worker separately. Before release, verify email and
 Google sign-in, a Paystack test-mode purchase, and invite delivery using the
 configured test services and Gmail inbox.
+
+## Vercel
+
+Use the Hono framework preset and the directory containing `vercel.json` as
+the project root. The deployment uses the Bun runtime and runs Prisma client
+generation before type-checking the app. Set `DATABASE_URL` in Vercel for
+the deployment environment, including the database path. Set
+`BETTER_AUTH_URL` and `COMMERCE_API_ORIGIN` to the deployed HTTPS origin.
+
+Run the invite email worker separately on a process host. The Vercel
+deployment handles web requests and queues invite emails in MongoDB.
