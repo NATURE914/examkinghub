@@ -45,7 +45,10 @@ cookie name and value returned by sign-in, and keep it out of shell history.
 2. As an admin, send `PATCH /api/admin/services/neco` with a JSON body such as
    `{"perSubjectKobo":150000,"bundleKobo":650000,"inviteUrl":"https://chat.whatsapp.com/example"}`.
    Use the client's actual invite and configured prices. Midnight Papers uses
-   `bundleKobo: null`. Later PATCH requests can change individual fields.
+   `bundleKobo: null`. JAMB offers a single four-subject package. Set
+   `inviteUrl` on `PATCH /api/admin/services/jamb` to activate it at the
+   default ₦45,000. Use `bundleKobo` to change the package price, and omit
+   `perSubjectKobo` for JAMB. Later PATCH requests can change individual fields.
 3. As a signed-in customer, send `POST /api/orders/checkout` with:
 
    ```json

@@ -35,7 +35,7 @@ export function OrderStatus({ order, message }: { order: Awaited<ReturnType<type
   return <div class="checkout-panel" id="order-status" aria-live="polite" hx-history="false">
     <h1>{states[order.status] ?? 'Order details'}</h1>
     <p class="checkout-subtitle">{serviceLabel(order.serviceId)} · {formatKobo(order.amountKobo)}</p>
-    <p class="checkout-subtitle">{order.subjectLabels.join(', ')} · {order.plan === 'bundle' ? 'Bundle' : 'Selected subjects'}</p>
+    <p class="checkout-subtitle">{order.subjectLabels.join(', ')} · {order.plan === 'bundle' ? (order.serviceId === 'jamb' ? '4-subject package' : 'Bundle') : 'Selected subjects'}</p>
     {message && <p class="form-message" role="alert">{message}</p>}
     {order.status === 'paid' && (
       order.inviteUrl

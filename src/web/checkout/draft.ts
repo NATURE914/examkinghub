@@ -41,7 +41,7 @@ export async function readDraft(c: Context, id: string) {
 export function createDraft(serviceId: ServiceId, subjectIds: string[], options: Draft['options']): Draft {
   return {
     id: crypto.randomUUID(), serviceId, subjectIds, options,
-    preferredPlan: options.bundle !== undefined && options.bundle < (options.selected ?? 0) ? 'bundle' : 'selected',
+    preferredPlan: options.bundle !== undefined && options.bundle < (options.selected ?? Infinity) ? 'bundle' : 'selected',
     keys: { selected: crypto.randomUUID(), bundle: crypto.randomUUID() },
     expiresAt: Date.now() + lifetime * 1000,
   }

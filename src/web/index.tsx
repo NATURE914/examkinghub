@@ -8,6 +8,7 @@ import { webOrderRoutes } from './orders/routes'
 import { checkoutRoutes } from './checkout/routes'
 
 const assets = {
+  '/assets/subject-picker.js': new URL('../../public/assets/subject-picker.js', import.meta.url),
   '/assets/site.css': new URL('../../public/assets/site.css', import.meta.url),
   '/assets/exam-king.jpg': new URL('../../public/assets/exam-king.jpg', import.meta.url),
   '/assets/htmx.min.js': new URL('../../node_modules/htmx.org/dist/htmx.min.js', import.meta.url),

@@ -9,7 +9,7 @@ export function Review({ draft, message }: { draft: Draft; message?: string }) {
   return <Layout title="Review your order" active="/services"><section class="wrap page checkout-page" hx-history="false">
     <a class="back-link" href={`/checkout/${draft.id}/subjects`}>← Back to subjects</a>
     <div class="checkout-panel">
-      <h1>Choose your plan</h1>
+      <h1>{draft.serviceId === 'jamb' ? 'Review your package' : 'Choose your plan'}</h1>
       <p class="checkout-subtitle">{service.label} · {subjects.map(subject => subject.label).join(', ')}</p>
       {message && <p class="form-message" role="alert">{message}</p>}
       <form method="post" action={`/checkout/${draft.id}`}>
@@ -20,7 +20,7 @@ export function Review({ draft, message }: { draft: Draft; message?: string }) {
             if (amount === undefined) return null
             return <label class="plan-option">
               <input type="radio" name="plan" value={plan} checked={draft.preferredPlan === plan} required />
-              <span>{plan === 'selected' ? `${subjects.length} selected ${subjects.length === 1 ? 'subject' : 'subjects'}` : 'Bundle'}</span>
+              <span>{plan === 'selected' ? `${subjects.length} selected ${subjects.length === 1 ? 'subject' : 'subjects'}` : draft.serviceId === 'jamb' ? '4-subject package' : 'Bundle'}</span>
               <strong>{formatKobo(amount)}</strong>
             </label>
           })}

@@ -1,9 +1,10 @@
 import { Hono } from 'hono'
 import type { Context } from 'hono'
 import { getSession } from '../../commerce/access'
-import { getPlanOptions, serviceIds, type ServiceId } from '../../commerce/catalog'
+import { getPlanOptions, getSelectedSubjects, serviceIds, type ServiceId } from '../../commerce/catalog'
 import { checkoutOrder } from '../../commerce/checkout'
 import { db } from '../../lib/db'
+import { Prisma } from '../../generated/prisma/client'
 import { privatePage, sameOrigin, signInPath } from '../browser'
 import { createDraft, readDraft, saveDraft } from './draft'
 import { Review } from './review'
@@ -12,9 +13,28 @@ import { Quote, SubjectPage } from './subject-picker'
 async function getQuote(c: Context, id: ServiceId) {
   const body = await c.req.parseBody({ all: true })
   const selected = [body.subjectId ?? []].flat().filter((value): value is string => typeof value === 'string')
-  const pricing = await db.serviceConfig.findUnique({ where: { id }, select: { perSubjectKobo: true, bundleKobo: true } })
+  if (!getSelectedSubjects(id, selected)) {
+    const message = id === 'jamb' ? 'Choose exactly four subjects, including English Language.' : 'Choose one to nine subjects.'
+    return { selected, options: null, message }
+  }
+  let pricing
+  try {
+    pricing = await db.serviceConfig.findUnique({
+      where: { id }, select: { perSubjectKobo: true, bundleKobo: true },
+    })
+  } catch (error) {
+    const code = error instanceof Prisma.PrismaClientKnownRequestError ? error.code
+      : error instanceof Prisma.PrismaClientInitializationError ? error.errorCode : undefined
+    const selectionTimeout = (error instanceof Prisma.PrismaClientKnownRequestError ||
+      error instanceof Prisma.PrismaClientInitializationError) &&
+      /server selection (?:timeout|timed out)/i.test(error.message)
+    if (!selectionTimeout && code !== 'P1001' && code !== 'P1002' && code !== 'P1017') throw error
+
+    console.warn('Could not load checkout pricing: database unavailable', { serviceId: id, code })
+    return { selected, options: null, message: 'Pricing is temporarily unavailable. Please try again shortly.', unavailable: true }
+  }
   const options = pricing ? getPlanOptions(id, selected, pricing) : null
-  const message = options ? undefined : pricing ? 'Check the subject selection and try again.' : 'Pricing is currently unavailable.'
+  const message = options ? undefined : 'Pricing has not been set for this service yet.'
   return { selected, options, message }
 }
 
@@ -29,15 +49,15 @@ export const checkoutRoutes = new Hono()
     if (!id) return c.notFound()
     const quote = await getQuote(c, id)
     c.header('Vary', 'HX-Request')
-    if (c.req.header('HX-Request') === 'true') return c.html(<Quote {...quote} />)
-    return c.html(<SubjectPage id={id} {...quote} />)
+    if (c.req.header('HX-Request') === 'true') return c.html(<Quote packageOnly={id === 'jamb'} {...quote} />)
+    return c.html(<SubjectPage id={id} {...quote} />, quote.unavailable ? 503 : 200)
   })
   .post('/services/:serviceId/draft', async c => {
     if (!sameOrigin(c)) return c.text('Invalid form origin', 403)
     const id = serviceIds.find(id => id === c.req.param('serviceId'))
     if (!id) return c.notFound()
     const quote = await getQuote(c, id)
-    if (!quote.options) return c.html(<SubjectPage id={id} {...quote} />, 400)
+    if (!quote.options) return c.html(<SubjectPage id={id} {...quote} />, quote.unavailable ? 503 : 400)
     const draft = createDraft(id, quote.selected, quote.options.options)
     privatePage(c)
     await saveDraft(c, draft)

@@ -11,7 +11,7 @@ const orderStore = {
   create: mock(),
   updateMany: mock(),
 }
-const serviceStore = { findUnique: mock() }
+const serviceStore = { findUnique: mock(), upsert: mock() }
 mock.module('../lib/db', () => ({
   db: new Proxy(db, {
     get(target, property, receiver) {
@@ -36,13 +36,18 @@ afterEach(() => {
 })
 
 test('calculates subject and bundle prices for exam services', () => {
-  for (const service of ['waec', 'neco', 'jamb'] as ServiceId[]) {
+  for (const service of ['waec', 'neco'] as ServiceId[]) {
     expect(getPlanOptions(service, jamb, pricing)?.options).toEqual({ selected: 600_000, bundle: 650_000 })
   }
 })
 
 test('Midnight Papers offers selected subject pricing only', () => {
   expect(getPlanOptions('midnight', ['english-language'], pricing)?.options).toEqual({ selected: 150_000 })
+})
+
+test('JAMB offers one four-subject package regardless of a legacy per-subject price', () => {
+  expect(getPlanOptions('jamb', jamb, { perSubjectKobo: 1, bundleKobo: 4_500_000 })?.options)
+    .toEqual({ bundle: 4_500_000 })
 })
 
 test('JAMB requires four allowed subjects including English', () => {
@@ -304,8 +309,9 @@ test('subject pricing returns a fragment to htmx and a full page to standard for
   try {
     const quote = await (await submit('jamb', jamb, true)).text()
     expect(quote.startsWith('<div id="quote"')).toBe(true)
-    expect(quote).toContain('4 selected subjects')
-    expect(quote).toContain('Bundle')
+    expect(quote).toContain('4-subject package')
+    expect(quote).not.toContain('Bundle')
+    expect(quote).not.toContain('selected subjects')
     const fallback = await (await submit('midnight', ['english-language'], false)).text()
     expect(fallback.startsWith('<!doctype html>')).toBe(true)
     expect(fallback).toContain('1 selected subject')
@@ -413,5 +419,77 @@ test('web order status and callback keep paid invites scoped to the signed-in ow
     serviceStore.findUnique.mockReset()
     if (oldReturn === undefined) delete process.env.COMMERCE_RETURN_URL
     else process.env.COMMERCE_RETURN_URL = oldReturn
+  }
+})
+
+test('checkout preserves subjects and explains an Atlas outage without showing prices', async () => {
+  const { Prisma } = await import('../generated/prisma/client')
+  serviceStore.findUnique.mockRejectedValue(new Prisma.PrismaClientKnownRequestError(
+    'Server selection timeout: No available servers',
+    { code: 'P2010', clientVersion: '6.19.3' },
+  ))
+  const origin = new URL(process.env.BETTER_AUTH_URL || process.env.COMMERCE_API_ORIGIN || 'http://localhost').origin
+  const submit = (action: string, hx: boolean) => app.request(origin + '/services/neco/' + action, {
+    method: 'POST',
+    headers: hx ? { Origin: origin, 'HX-Request': 'true' } : { Origin: origin },
+    body: new URLSearchParams({ subjectId: 'english-language' }),
+  })
+
+  try {
+    const fragment = await submit('quote', true)
+    expect(fragment.status).toBe(200)
+    expect(await fragment.text()).toContain('Pricing is temporarily unavailable')
+    const draft = await submit('draft', false)
+    expect(draft.status).toBe(503)
+    expect(draft.headers.getSetCookie()).toEqual([])
+    expect(await draft.text()).toMatch(/value="english-language" checked/)
+  } finally {
+    serviceStore.findUnique.mockReset()
+  }
+})
+
+test('JAMB checks the selection before looking up pricing and distinguishes missing prices', async () => {
+  serviceStore.findUnique.mockReset()
+  serviceStore.findUnique.mockResolvedValue(null)
+  const submit = (subjectIds: string[]) => app.request('/services/jamb/quote', {
+    method: 'POST', headers: { 'HX-Request': 'true' },
+    body: new URLSearchParams(subjectIds.map(id => ['subjectId', id])),
+  })
+
+  try {
+    const excess = await submit([...jamb, 'mathematics'])
+    expect(await excess.text()).toContain('Choose exactly four subjects')
+    expect(serviceStore.findUnique).not.toHaveBeenCalled()
+    const valid = await submit(jamb)
+    expect(await valid.text()).toContain('Pricing has not been set')
+    const page = await app.request('/services/jamb')
+    expect(await page.text()).toContain('data-subject-limit="4"')
+  } finally {
+    serviceStore.findUnique.mockReset()
+  }
+})
+
+test('an admin can activate JAMB with the default package price and no per-subject price', async () => {
+  const { auth } = await import('../lib/auth')
+  const session = spyOn(auth.api, 'getSession').mockResolvedValue({ user: { id: 'jamb-admin' } } as never)
+  const previous = process.env.COMMERCE_ADMIN_IDS
+  const inviteUrl = 'https://chat.whatsapp.com/example'
+  const submit = (config: object) => app.request('/api/admin/services/jamb', {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(config),
+  })
+  try {
+    process.env.COMMERCE_ADMIN_IDS = 'jamb-admin'
+    serviceStore.findUnique.mockResolvedValue(null)
+    serviceStore.upsert.mockImplementation(async ({ create }) => create)
+    expect((await submit({ inviteUrl, perSubjectKobo: 100 })).status).toBe(400)
+    const saved = await submit({ inviteUrl })
+    expect(saved.status).toBe(200)
+    expect(await saved.json()).toEqual({ id: 'jamb', inviteUrl, bundleKobo: 4_500_000, perSubjectKobo: null })
+  } finally {
+    session.mockRestore()
+    serviceStore.findUnique.mockReset()
+    serviceStore.upsert.mockReset()
+    if (previous === undefined) delete process.env.COMMERCE_ADMIN_IDS
+    else process.env.COMMERCE_ADMIN_IDS = previous
   }
 })
