@@ -1,0 +1,276 @@
+import { afterEach, expect, mock, spyOn, test } from 'bun:test'
+import { createHmac } from 'node:crypto'
+import { db } from '../lib/db'
+import { getPlanOptions, type ServiceId } from './catalog'
+import { matchesOrder, verifyWebhook } from './paystack'
+
+const orderStore = {
+  findUnique: mock(),
+  findUniqueOrThrow: mock(),
+  findFirst: mock(),
+  create: mock(),
+  updateMany: mock(),
+}
+const serviceStore = { findUnique: mock() }
+mock.module('../lib/db', () => ({
+  db: new Proxy(db, {
+    get(target, property, receiver) {
+      if (property === 'order') return orderStore
+      if (property === 'serviceConfig') return serviceStore
+      return Reflect.get(target, property, receiver)
+    },
+  }),
+}))
+const { default: app } = await import('../index')
+
+const pricing = { perSubjectKobo: 150_000, bundleKobo: 650_000 }
+const jamb = ['english-language', 'physics', 'chemistry', 'biology']
+const originalSigningSecret = process.env.PAYSTACK_WEBHOOK_SECRET
+const originalKey = process.env.PAYSTACK_SECRET_KEY
+
+afterEach(() => {
+  if (originalSigningSecret === undefined) delete process.env.PAYSTACK_WEBHOOK_SECRET
+  else process.env.PAYSTACK_WEBHOOK_SECRET = originalSigningSecret
+  if (originalKey === undefined) delete process.env.PAYSTACK_SECRET_KEY
+  else process.env.PAYSTACK_SECRET_KEY = originalKey
+})
+
+test('calculates subject and bundle prices for exam services', () => {
+  for (const service of ['waec', 'neco', 'jamb'] as ServiceId[]) {
+    expect(getPlanOptions(service, jamb, pricing)?.options).toEqual({ selected: 600_000, bundle: 650_000 })
+  }
+})
+
+test('Midnight Papers offers selected subject pricing only', () => {
+  expect(getPlanOptions('midnight', ['english-language'], pricing)?.options).toEqual({ selected: 150_000 })
+})
+
+test('JAMB requires four allowed subjects including English', () => {
+  expect(getPlanOptions('jamb', jamb.slice(0, 3), pricing)).toBeNull()
+  expect(getPlanOptions('jamb', [...jamb, 'mathematics'], pricing)).toBeNull()
+  expect(getPlanOptions('jamb', [...jamb.slice(1), 'mathematics'], pricing)).toBeNull()
+  expect(getPlanOptions('jamb', [...jamb.slice(0, 3), 'further-mathematics'], pricing)).toBeNull()
+  expect(getPlanOptions('jamb', [...jamb.slice(0, 3), 'physics'], pricing)).toBeNull()
+})
+
+test('payment requires correct reference, currency, amount and success', () => {
+  const order = { reference: 'EK-example', amountKobo: 300_000, currency: 'NGN' }
+  const payment = { id: 1, status: 'success', reference: order.reference, amount: 300_000, currency: 'NGN' }
+  expect(matchesOrder(payment, order)).toBe(true)
+  for (const changes of [{ status: 'pending' }, { amount: 1 }, { currency: 'USD' }, { reference: 'another' }]) {
+    expect(matchesOrder({ ...payment, ...changes }, order)).toBe(false)
+  }
+})
+
+test('timestamped signature verifies the raw body and rejects stale requests', () => {
+  process.env.PAYSTACK_WEBHOOK_SECRET = 'test-signer'
+  const body = new TextEncoder().encode('{"event": "charge.success"}')
+  const now = 1760270400000
+  const timestamp = String(now / 1000)
+  const signature = createHmac('sha512', 'test-signer').update(timestamp + '.').update(body).digest('hex')
+  const headers = new Headers({ 'Paystack-Signature': `t=${timestamp},v1=whk_test:${signature}` })
+  expect(verifyWebhook(headers, body, now)).toBe(true)
+  expect(verifyWebhook(headers, body, now + 301_000)).toBe(false)
+  expect(verifyWebhook(headers, new TextEncoder().encode('{"event":"charge.success"}'), now)).toBe(false)
+})
+
+test('legacy webhook signatures require the configured Paystack key', () => {
+  delete process.env.PAYSTACK_WEBHOOK_SECRET
+  process.env.PAYSTACK_SECRET_KEY = 'test-key'
+  const body = new TextEncoder().encode('{}')
+  const signature = createHmac('sha512', 'test-key').update(body).digest('hex')
+  expect(verifyWebhook(new Headers({ 'x-paystack-signature': signature }), body)).toBe(true)
+  expect(verifyWebhook(new Headers({ 'x-paystack-signature': 'bad' }), body)).toBe(false)
+})
+
+test('orders and admin routes require a session', async () => {
+  for (const [path, method] of [
+    ['/api/orders', 'GET'], ['/api/orders/checkout', 'POST'], ['/api/orders/example', 'GET'],
+    ['/api/admin/services', 'GET'], ['/api/admin/services/jamb', 'PATCH'],
+  ]) {
+    expect((await app.request(path, { method })).status).toBe(401)
+  }
+})
+
+test('callback and webhook reject malformed references and unsigned events', async () => {
+  expect((await app.request('/api/paystack/callback?reference=wrong')).status).toBe(400)
+  expect((await app.request('/api/paystack/webhook', { method: 'POST', body: '{}' })).status).toBe(401)
+})
+
+test('OpenAPI exposes commerce and existing authentication endpoints', async () => {
+  const response = await app.request('/openapi')
+  expect(response.status).toBe(200)
+  const { paths } = await response.json()
+  expect(paths['/api/services'].get).toBeDefined()
+  expect(paths['/api/admin/services/{id}'].patch).toBeDefined()
+  expect(paths['/api/orders/checkout'].post).toBeDefined()
+  expect(paths['/api/orders/{id}/verify'].post).toBeDefined()
+  expect(paths['/api/paystack/webhook'].post).toBeDefined()
+  expect(paths['/api/auth/get-session'].get).toBeDefined()
+})
+
+test('concurrent confirmations queue one email and retain the paid order', async () => {
+  const { confirmPayment } = await import('./orders')
+  const reference = 'EK-12345678-1234-1234-1234-123456789012'
+  const order = { id: 'test-order', reference, amountKobo: 300_000, currency: 'NGN', status: 'pending' }
+  const readOrder = orderStore.findUnique.mockImplementation(async () => ({ ...order }) as never)
+  const readConfirmed = orderStore.findUniqueOrThrow.mockImplementation(async () => ({ ...order }) as never)
+  let queued = 0
+  const updateOrder = orderStore.updateMany.mockImplementation(async (args: { where: unknown; data: { emailStatus: string } }) => {
+    expect(args.where).toEqual({ id: order.id, status: { not: 'paid' } })
+    if (order.status === 'paid') return { count: 0 }
+    expect(args.data.emailStatus).toBe('queued')
+    queued += 1
+    order.status = 'paid'
+    return { count: 1 }
+  })
+  const fetchPayment = spyOn(globalThis, 'fetch').mockImplementation(Object.assign(
+    async () => Response.json({
+      status: true,
+      data: { id: 42, status: 'success', reference, amount: 300_000, currency: 'NGN' },
+    }),
+    { preconnect: fetch.preconnect },
+  ))
+
+  try {
+    process.env.PAYSTACK_SECRET_KEY = 'test-key'
+    const results = await Promise.all([confirmPayment(reference), confirmPayment(reference)])
+    expect(results.map(result => result?.status)).toEqual(['paid', 'paid'])
+    expect(queued).toBe(1)
+    expect((await confirmPayment(reference))?.status).toBe('paid')
+    expect(fetchPayment).toHaveBeenCalledTimes(2)
+  } finally {
+    readOrder.mockRestore()
+    readConfirmed.mockRestore()
+    updateOrder.mockRestore()
+    fetchPayment.mockRestore()
+  }
+})
+
+test('only the owner can retrieve the paid invite', async () => {
+  const { auth } = await import('../lib/auth')
+  const id = '507f1f77bcf86cd799439011'
+  const order = { id, ownerId: 'owner', serviceId: 'jamb', status: 'pending' }
+  const session = spyOn(auth.api, 'getSession').mockResolvedValue({ user: { id: 'other' } } as never)
+  const readOrder = orderStore.findFirst.mockImplementation(async (args: { where: { ownerId: string } }) =>
+    args.where.ownerId === order.ownerId ? { ...order } as never : null)
+  const invite = serviceStore.findUnique.mockResolvedValue({
+    inviteUrl: 'https://chat.whatsapp.com/example',
+  } as never)
+
+  try {
+    expect((await app.request('/api/orders/' + id)).status).toBe(404)
+    session.mockResolvedValue({ user: { id: 'owner' } } as never)
+    const pending = await app.request('/api/orders/' + id)
+    expect((await pending.json()).inviteUrl).toBeNull()
+    expect(invite).toHaveBeenCalledTimes(0)
+    order.status = 'paid'
+    const paid = await app.request('/api/orders/' + id)
+    expect((await paid.json()).inviteUrl).toBe('https://chat.whatsapp.com/example')
+    expect((await app.request('/api/admin/services')).status).toBe(403)
+  } finally {
+    session.mockRestore()
+    readOrder.mockRestore()
+    invite.mockRestore()
+  }
+})
+
+test('checkout rejects a stale total and reuses the saved Paystack URL', async () => {
+  const { auth } = await import('../lib/auth')
+  const session = spyOn(auth.api, 'getSession').mockResolvedValue({
+    user: { id: 'buyer', email: 'buyer@example.com' },
+  } as never)
+  const originalOrigin = process.env.COMMERCE_API_ORIGIN
+  let saved: Record<string, unknown> | null = null
+  let initializationCalls = 0
+  const checkout = {
+    serviceId: 'neco', subjectIds: ['english-language', 'economics'],
+    plan: 'selected', displayedAmountKobo: 300_000,
+    checkoutKey: '5c54a138-824e-4641-9094-5a360b6f88a4',
+  }
+  const submit = (amount: number) => app.request('/api/orders/checkout', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ...checkout, displayedAmountKobo: amount }),
+  })
+  serviceStore.findUnique.mockResolvedValue(pricing)
+  orderStore.findUnique.mockImplementation(async () => saved)
+  orderStore.findUniqueOrThrow.mockImplementation(async () => saved)
+  orderStore.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+    saved = { id: 'test-order', status: 'pending', currency: 'NGN', ...data }
+    return saved
+  })
+  orderStore.updateMany.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => {
+    saved = { ...saved, ...data }
+    return { count: 1 }
+  })
+  const paystack = spyOn(globalThis, 'fetch').mockImplementation(Object.assign(
+    async (url: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      initializationCalls += 1
+      expect(url).toBe('https://api.paystack.co/transaction/initialize')
+      const payload = JSON.parse(String(init?.body))
+      expect(payload).toMatchObject({
+        email: 'buyer@example.com', amount: 300_000, currency: 'NGN',
+        callback_url: 'https://api.example.com/api/paystack/callback',
+      })
+      return Response.json({
+        status: true,
+        data: { authorization_url: 'https://checkout.paystack.com/test', reference: payload.reference },
+      })
+    },
+    { preconnect: fetch.preconnect },
+  ))
+  try {
+    process.env.COMMERCE_API_ORIGIN = 'https://api.example.com'
+    process.env.PAYSTACK_SECRET_KEY = 'test-key'
+    expect((await submit(1)).status).toBe(409)
+    expect(initializationCalls).toBe(0)
+    const first = await submit(300_000)
+    expect(first.status).toBe(200)
+    expect((await first.json()).paymentUrl).toBe('https://checkout.paystack.com/test')
+    const replay = await submit(300_000)
+    expect((await replay.json()).paymentUrl).toBe('https://checkout.paystack.com/test')
+    expect(initializationCalls).toBe(1)
+  } finally {
+    session.mockRestore()
+    paystack.mockRestore()
+    serviceStore.findUnique.mockReset()
+    orderStore.findUnique.mockReset()
+    orderStore.findUniqueOrThrow.mockReset()
+    orderStore.create.mockReset()
+    orderStore.updateMany.mockReset()
+    if (originalOrigin === undefined) delete process.env.COMMERCE_API_ORIGIN
+    else process.env.COMMERCE_API_ORIGIN = originalOrigin
+  }
+})
+
+test('checkout with a lost provider URL reconciles without reinitializing its reference', async () => {
+  const { startPayment } = await import('./orders')
+  const order = {
+    id: 'test-order', status: 'pending', reference: 'EK-lost', amountKobo: 300_000,
+    currency: 'NGN', paymentUrl: null, initializationUntil: new Date(0),
+  }
+  let status = order.status
+  orderStore.findUniqueOrThrow.mockImplementation(async () => ({ ...order, status }))
+  orderStore.updateMany.mockImplementation(async ({ data }: { data: { status?: string } }) => {
+    status = data.status ?? status
+    return { count: 1 }
+  })
+  const paystack = spyOn(globalThis, 'fetch').mockImplementation(Object.assign(
+    async (url: Parameters<typeof fetch>[0]) => {
+      expect(url).toBe('https://api.paystack.co/transaction/verify/EK-lost')
+      return Response.json({ status: true, data: {
+        id: 42, status: 'ongoing', reference: order.reference, amount: order.amountKobo, currency: order.currency,
+      } })
+    },
+    { preconnect: fetch.preconnect },
+  ))
+  try {
+    process.env.PAYSTACK_SECRET_KEY = 'test-key'
+    expect((await startPayment(order as never)).status).toBe('initialization_failed')
+    expect(paystack).toHaveBeenCalledTimes(1)
+  } finally {
+    paystack.mockRestore()
+    orderStore.findUniqueOrThrow.mockReset()
+    orderStore.updateMany.mockReset()
+  }
+})

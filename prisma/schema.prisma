@@ -76,3 +76,39 @@ model Verification {
   @@index([identifier])
   @@map("verification")
 }
+
+model ServiceConfig {
+  id             String @id @map("_id")
+  perSubjectKobo Int
+  bundleKobo     Int?
+  inviteUrl      String
+}
+
+model Order {
+  id                 String   @id @default(auto()) @map("_id") @db.ObjectId
+  ownerId            String
+  email              String
+  checkoutKey        String
+  serviceId          String
+  subjectIds         String[]
+  subjectLabels      String[]
+  plan               String
+  amountKobo         Int
+  currency           String   @default("NGN")
+  reference          String   @unique
+  status             String   @default("pending")
+  paymentUrl         String?
+  initializationUntil DateTime?
+  transactionId      String?
+  paidAt             DateTime?
+  emailStatus        String?
+  emailAttempts      Int      @default(0)
+  emailDueAt         DateTime?
+  emailClaim         String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  @@unique([ownerId, checkoutKey])
+  @@index([ownerId, createdAt])
+  @@index([emailStatus, emailDueAt])
+}
