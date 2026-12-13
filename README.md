@@ -73,3 +73,21 @@ cookie name and value returned by sign-in, and keep it out of shell history.
 
 Run `bun run check`, `bun test`, and a Paystack test-mode purchase with a
 controlled Gmail recipient before using live credentials.
+
+## Web frontend
+
+The same Bun process serves the Hono JSX site at `/` and the commerce JSON
+API at `/api`. Visit `/services` to choose subjects and `/orders` to view
+payments and invites. The checkout draft is held in a path-scoped,
+HTTP-only signed cookie for 30 minutes, so set `BETTER_AUTH_SECRET` before
+starting. Set `BETTER_AUTH_URL` to the browser-facing origin. Browser form
+POSTs must originate from that origin.
+
+Leave `COMMERCE_RETURN_URL` empty to use the same-origin order detail page
+for browser callbacks. JSON clients can still request the payment status.
+For Google sign-in, register `/api/auth/callback/google` on the browser-facing
+origin and set both Google sign-in credentials.
+
+Start the invite email worker separately. Before release, verify email and
+Google sign-in, a Paystack test-mode purchase, and invite delivery using the
+configured test services and Gmail inbox.

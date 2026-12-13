@@ -1,39 +1,21 @@
 import { Hono } from 'hono'
-import { describeRoute, generateSpecs, resolver, validator } from 'hono-openapi'
+import { generateSpecs } from 'hono-openapi'
 import { Scalar } from '@scalar/hono-api-reference'
-import {responseSchema,querySchema} from "./lib/valibot"
 import { auth } from './lib/auth'
 import { catalogRoutes } from './commerce/catalog.routes'
 import { ordersRoutes } from './commerce/orders.routes'
 import { paymentsRoutes } from './commerce/payments.routes'
 
+import { webRoutes } from './web'
+
 const app = new Hono()
+app.route('/', webRoutes)
 app.route('/', catalogRoutes)
 app.route('/', ordersRoutes)
 app.route('/', paymentsRoutes)
 
 const authBasePath = '/api/auth'
 app.on(['POST', 'GET'], `${authBasePath}/*`, (c) => auth.handler(c.req.raw))
-
-app.get(
-  '/',
-  describeRoute({
-    description: 'Say hello to the user',
-    responses: {
-      200: {
-        description: 'Successful response',
-        content: {
-          'text/plain': { schema: resolver(responseSchema) },
-        },
-      },
-    },
-  }),
-  validator('query', querySchema),
-  (c) => {
-    const query = c.req.valid('query')
-    return c.text(`Hello ${query?.name ?? 'Hono'}!`)
-  }
-)
 
 app.get('/openapi', async (c) => {
   const apiSpec = await generateSpecs(app, {

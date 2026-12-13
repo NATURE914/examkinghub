@@ -274,3 +274,144 @@ test('checkout with a lost provider URL reconciles without reinitializing its re
     orderStore.updateMany.mockReset()
   }
 })
+
+test('public pages and all subject pickers have independent HTML URLs', async () => {
+  for (const [url, heading] of [
+    ['/', 'Your success'], ['/services', 'Examination Services'], ['/about', 'About Us'],
+    ['/cards', 'Scratch Cards and Tokens'], ['/contact', 'Contact'],
+    ['/services/waec', 'WAEC Support'], ['/services/neco', 'NECO Support'],
+    ['/services/jamb', 'JAMB Support'], ['/services/midnight', 'Midnight Papers'],
+  ]) {
+    const response = await app.request(url)
+    expect(response.status).toBe(200)
+    const body = await response.text()
+    expect(body.startsWith('<!doctype html>')).toBe(true)
+    expect(body).toContain(heading)
+  }
+  expect((await app.request('/services/unknown')).status).toBe(404)
+  for (const url of ['/assets/site.css', '/assets/exam-king.jpg', '/assets/htmx.min.js']) {
+    expect((await app.request(url)).status).toBe(200)
+  }
+})
+
+test('subject pricing returns a fragment to htmx and a full page to standard forms', async () => {
+  serviceStore.findUnique.mockResolvedValue(pricing)
+  const submit = (serviceId: string, subjectIds: string[], enhanced: boolean) => app.request(
+    `/services/${serviceId}/quote`,
+    { method: 'POST', headers: enhanced ? { 'HX-Request': 'true' } : {},
+      body: new URLSearchParams(subjectIds.map(id => ['subjectId', id])) },
+  )
+  try {
+    const quote = await (await submit('jamb', jamb, true)).text()
+    expect(quote.startsWith('<div id="quote"')).toBe(true)
+    expect(quote).toContain('4 selected subjects')
+    expect(quote).toContain('Bundle')
+    const fallback = await (await submit('midnight', ['english-language'], false)).text()
+    expect(fallback.startsWith('<!doctype html>')).toBe(true)
+    expect(fallback).toContain('1 selected subject')
+    expect(fallback).not.toContain('Bundle')
+  } finally {
+    serviceStore.findUnique.mockReset()
+  }
+})
+
+test('web checkout preserves the chosen plan through sign-in and reconfirms a changed price', async () => {
+  const { auth } = await import('../lib/auth')
+  const secret = process.env.BETTER_AUTH_SECRET
+  const apiOrigin = process.env.COMMERCE_API_ORIGIN
+  const origin = new URL(process.env.BETTER_AUTH_URL || 'http://localhost').origin
+  const session = spyOn(auth.api, 'getSession').mockResolvedValue(null)
+  const subjects = new URLSearchParams([['subjectId', 'english-language'], ['subjectId', 'economics']])
+  const cookieOf = (response: Response) => response.headers.getSetCookie()[0]?.split(';')[0] ?? ''
+  const post = (path: string, body: URLSearchParams, cookie = '') => app.request(origin + path, {
+    method: 'POST', headers: { Origin: origin, Cookie: cookie }, body,
+  })
+  const order = {
+    id: '507f1f77bcf86cd799439011', serviceId: 'neco', plan: 'bundle', amountKobo: 700_000,
+    subjectIds: ['english-language', 'economics'], status: 'pending',
+    paymentUrl: 'https://checkout.paystack.com/test',
+  }
+  try {
+    process.env.BETTER_AUTH_SECRET = 'example-draft-test-secret-length-32'
+    process.env.COMMERCE_API_ORIGIN = origin
+    serviceStore.findUnique.mockResolvedValue(pricing)
+    const created = await post('/services/neco/draft', subjects)
+    expect(created.status).toBe(303)
+    const reviewPath = created.headers.get('Location') ?? ''
+    expect(reviewPath).toMatch(/^\/checkout\//)
+    const cookie = cookieOf(created)
+    expect(created.headers.getSetCookie()[0]).toContain('HttpOnly')
+    expect((await app.request(origin + reviewPath)).headers.get('Location')).toBe('/services')
+    expect((await app.request(origin + reviewPath, { method: 'POST', headers: { Origin: 'https://other.example' } })).status).toBe(403)
+
+    const bundle = new URLSearchParams({ plan: 'bundle' })
+    const login = await post(reviewPath, bundle, cookie)
+    expect(login.headers.get('Location')).toBe('/sign-in?next=' + encodeURIComponent(reviewPath))
+    const saved = cookieOf(login)
+    const review = await app.request(origin + reviewPath, { headers: { Cookie: saved } })
+    expect(await review.text()).toMatch(/value="bundle" checked/)
+    expect(review.headers.get('Cache-Control')).toBe('private, no-store')
+
+    session.mockResolvedValue({ user: { id: 'buyer', email: 'buyer@example.com' } } as never)
+    orderStore.findUnique.mockResolvedValue(null)
+    serviceStore.findUnique.mockResolvedValue({ ...pricing, bundleKobo: 700_000 })
+    const changed = await post(reviewPath, bundle, saved)
+    expect(changed.status).toBe(409)
+    expect(await changed.text()).toContain('Prices changed')
+    expect(orderStore.create).not.toHaveBeenCalled()
+    orderStore.findUnique.mockResolvedValue(order)
+    const confirmed = await post(reviewPath, bundle, cookieOf(changed))
+    expect(confirmed.status).toBe(303)
+    expect(confirmed.headers.get('Location')).toBe(order.paymentUrl)
+  } finally {
+    session.mockRestore()
+    serviceStore.findUnique.mockReset()
+    orderStore.findUnique.mockReset()
+    if (secret === undefined) delete process.env.BETTER_AUTH_SECRET
+    else process.env.BETTER_AUTH_SECRET = secret
+    if (apiOrigin === undefined) delete process.env.COMMERCE_API_ORIGIN
+    else process.env.COMMERCE_API_ORIGIN = apiOrigin
+  }
+})
+
+test('web order status and callback keep paid invites scoped to the signed-in owner', async () => {
+  const { auth } = await import('../lib/auth')
+  const session = spyOn(auth.api, 'getSession').mockResolvedValue(null)
+  const id = '507f1f77bcf86cd799439011'
+  const reference = 'EK-12345678-1234-1234-1234-123456789012'
+  const origin = new URL(process.env.BETTER_AUTH_URL || process.env.COMMERCE_API_ORIGIN || 'http://localhost').origin
+  const order = { id, reference, serviceId: 'jamb', amountKobo: 300_000, status: 'paid', subjectLabels: ['English Language'] }
+  const path = '/orders/' + id
+  const oldReturn = process.env.COMMERCE_RETURN_URL
+  orderStore.findFirst.mockImplementation(async (args: { where: { ownerId: string } }) =>
+    args.where.ownerId === 'buyer' ? order : null)
+  orderStore.findUnique.mockResolvedValue(order)
+  serviceStore.findUnique.mockResolvedValue({ inviteUrl: 'https://chat.whatsapp.com/example' })
+  try {
+    delete process.env.COMMERCE_RETURN_URL
+    const callback = await app.request(origin + '/api/paystack/callback?reference=' + reference, { headers: { Accept: 'text/html' } })
+    expect(callback.headers.get('Location')).toBe(path)
+    const anonymous = await app.request(origin + path)
+    expect(anonymous.headers.get('Location')).toBe('/sign-in?next=' + encodeURIComponent(path))
+    expect((await anonymous.text()).includes('chat.whatsapp.com')).toBe(false)
+
+    session.mockResolvedValue({ user: { id: 'other' } } as never)
+    expect((await app.request(origin + path)).status).toBe(404)
+    session.mockResolvedValue({ user: { id: 'buyer' } } as never)
+    const status = await app.request(origin + path + '/verify', {
+      method: 'POST', headers: { Origin: origin, 'HX-Request': 'true' },
+    })
+    expect(status.headers.get('Cache-Control')).toBe('private, no-store')
+    const fragment = await status.text()
+    expect(fragment.startsWith('<div')).toBe(true)
+    expect(fragment).toContain('hx-history="false"')
+    expect(fragment).toContain('https://chat.whatsapp.com/example')
+  } finally {
+    session.mockRestore()
+    orderStore.findFirst.mockReset()
+    orderStore.findUnique.mockReset()
+    serviceStore.findUnique.mockReset()
+    if (oldReturn === undefined) delete process.env.COMMERCE_RETURN_URL
+    else process.env.COMMERCE_RETURN_URL = oldReturn
+  }
+})
