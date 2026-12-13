@@ -5,7 +5,7 @@
     "check": "tsc --noEmit",
     "test": "bun test",
     "worker:invite-email": "bun run src/commerce/invite-email.worker.ts",
-    "build": "prisma generate && tsc --noEmit && rm -rf dist && tsc -p tsconfig.build.json"
+    "build": "prisma generate && tsc --noEmit && rm -rf dist && tsc -p tsconfig.build.json && cp src/generated/prisma/*.node dist/generated/prisma/"
   },
   "dependencies": {
     "@hono/standard-validator": "^0.4.1",
