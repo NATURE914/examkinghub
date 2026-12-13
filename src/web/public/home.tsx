@@ -1,4 +1,4 @@
-import { ExamCards } from './services'
+import { ExamCards } from './services.js'
 
 export function HomePage() {
   return <>

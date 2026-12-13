@@ -1,9 +1,9 @@
 import { Hono } from 'hono'
-import { commerceOperation } from './docs'
-import { db } from '../lib/db'
-import { getSession, isAdmin } from './access'
-import { catalog, serviceIds } from './catalog'
-import { saveServiceConfig } from './service-config'
+import { commerceOperation } from './docs.js'
+import { db } from '../lib/db.js'
+import { getSession, isAdmin } from './access.js'
+import { catalog, serviceIds } from './catalog.js'
+import { saveServiceConfig } from './service-config.js'
 
 export const catalogRoutes = new Hono()
   .get('/api/services', commerceOperation('Catalog', 'List services, subject rules, and public pricing', { 200: 'Service catalog' }), async c => {

@@ -1,6 +1,6 @@
-import { db } from '../lib/db'
-import type { Order } from '../generated/prisma/client'
-import { initializePayment, matchesOrder, PaystackError, verifyPayment, type VerifiedTransaction } from './paystack'
+import { db } from '../lib/db.js'
+import type { Order } from '../generated/prisma/client.js'
+import { initializePayment, matchesOrder, PaystackError, verifyPayment, type VerifiedTransaction } from './paystack.js'
 
 export class PaymentMismatchError extends Error {
   constructor() {

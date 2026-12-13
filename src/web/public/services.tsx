@@ -1,5 +1,5 @@
-import { catalog, serviceIds } from '../../commerce/catalog'
-import { ServiceCard } from '../components/service-card'
+import { catalog, serviceIds } from '../../commerce/catalog.js'
+import { ServiceCard } from '../components/service-card.js'
 
 export function ExamCards() {
   return <>{serviceIds.map(id => <ServiceCard icon={id} title={catalog[id].label} href={`/services/${id}`} />)}</>

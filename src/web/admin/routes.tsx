@@ -1,11 +1,11 @@
 import { Hono } from 'hono'
-import { getSession, isAdmin } from '../../commerce/access'
-import { catalog, serviceIds } from '../../commerce/catalog'
-import { saveServiceConfig } from '../../commerce/service-config'
-import { db } from '../../lib/db'
-import { privatePage, sameOrigin, signInPath } from '../browser'
-import { Layout } from '../layout'
-import { AdminServices } from './services'
+import { getSession, isAdmin } from '../../commerce/access.js'
+import { catalog, serviceIds } from '../../commerce/catalog.js'
+import { saveServiceConfig } from '../../commerce/service-config.js'
+import { db } from '../../lib/db.js'
+import { privatePage, sameOrigin, signInPath } from '../browser.js'
+import { Layout } from '../layout.js'
+import { AdminServices } from './services.js'
 
 function nairaToKobo(value: unknown) {
   if (typeof value !== 'string' || !/^\d+(?:\.\d{1,2})?$/.test(value)) return undefined

@@ -1,6 +1,6 @@
-import { catalog, jambPackageKobo, serviceIds } from '../../commerce/catalog'
-import type { ServiceConfig } from '../../generated/prisma/client'
-import { Layout } from '../layout'
+import { catalog, jambPackageKobo, serviceIds } from '../../commerce/catalog.js'
+import type { ServiceConfig } from '../../generated/prisma/client.js'
+import { Layout } from '../layout.js'
 
 export function AdminServices({ configs, saved, error }: {
   configs: ServiceConfig[]; saved?: string; error?: string

@@ -27,5 +27,9 @@
     "prisma": "6.19.3",
     "typed-htmx": "^0.3.1",
     "typescript": "^7.0.2"
+  },
+  "type": "module",
+  "engines": {
+    "node": "22.x"
   }
 }

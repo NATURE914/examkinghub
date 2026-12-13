@@ -1,9 +1,9 @@
 import { Hono } from 'hono'
 import type { Context } from 'hono'
-import { getSession } from '../../commerce/access'
-import { auth } from '../../lib/auth'
-import { privatePage, returnPath, sameOrigin } from '../browser'
-import { AccountPage } from './account'
+import { getSession } from '../../commerce/access.js'
+import { auth } from '../../lib/auth.js'
+import { privatePage, returnPath, sameOrigin } from '../browser.js'
+import { AccountPage } from './account.js'
 
 const google = Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET)
 

@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import * as v from 'valibot'
-import { db } from '../lib/db'
-import { getPlanOptions, serviceIds } from './catalog'
-import { orderSummary, startPayment } from './orders'
+import { db } from '../lib/db.js'
+import { getPlanOptions, serviceIds } from './catalog.js'
+import { orderSummary, startPayment } from './orders.js'
 
 export const checkoutSchema = v.strictObject({
   serviceId: v.picklist(serviceIds),

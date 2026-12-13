@@ -1,4 +1,4 @@
-import { Layout } from '../layout'
+import { Layout } from '../layout.js'
 
 export function AccountPage({ signup, next, message, google }: {
   signup: boolean; next: string; message?: string; google: boolean

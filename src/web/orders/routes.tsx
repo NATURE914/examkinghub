@@ -1,12 +1,12 @@
 import { Hono } from 'hono'
-import { getSession } from '../../commerce/access'
-import { getPlanOptions, serviceIds } from '../../commerce/catalog'
-import { checkoutOrder } from '../../commerce/checkout'
-import { confirmPayment, orderDetail, orderSummary } from '../../commerce/orders'
-import { db } from '../../lib/db'
-import { orderIdPattern, privatePage, sameOrigin, signInPath } from '../browser'
-import { createDraft, saveDraft } from '../checkout/draft'
-import { OrderList, OrderPage, OrderStatus } from './views'
+import { getSession } from '../../commerce/access.js'
+import { getPlanOptions, serviceIds } from '../../commerce/catalog.js'
+import { checkoutOrder } from '../../commerce/checkout.js'
+import { confirmPayment, orderDetail, orderSummary } from '../../commerce/orders.js'
+import { db } from '../../lib/db.js'
+import { orderIdPattern, privatePage, sameOrigin, signInPath } from '../browser.js'
+import { createDraft, saveDraft } from '../checkout/draft.js'
+import { OrderList, OrderPage, OrderStatus } from './views.js'
 
 export const webOrderRoutes = new Hono<{ Variables: { customer: { id: string; email: string } } }>()
   .use('/orders/*', async (c, next) => {

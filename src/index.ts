@@ -1,12 +1,12 @@
 import { Hono } from 'hono'
 import { generateSpecs } from 'hono-openapi'
 import { Scalar } from '@scalar/hono-api-reference'
-import { auth } from './lib/auth'
-import { catalogRoutes } from './commerce/catalog.routes'
-import { ordersRoutes } from './commerce/orders.routes'
-import { paymentsRoutes } from './commerce/payments.routes'
+import { auth } from './lib/auth.js'
+import { catalogRoutes } from './commerce/catalog.routes.js'
+import { ordersRoutes } from './commerce/orders.routes.js'
+import { paymentsRoutes } from './commerce/payments.routes.js'
 
-import { webRoutes } from './web'
+import { webRoutes } from './web/index.js'
 
 const app = new Hono()
 app.route('/', webRoutes)

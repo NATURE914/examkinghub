@@ -1,8 +1,8 @@
 import { afterEach, expect, mock, spyOn, test } from 'bun:test'
 import { createHmac } from 'node:crypto'
-import { db } from '../lib/db'
-import { getPlanOptions, type ServiceId } from './catalog'
-import { matchesOrder, verifyWebhook } from './paystack'
+import { db } from '../lib/db.js'
+import { getPlanOptions, type ServiceId } from './catalog.js'
+import { matchesOrder, verifyWebhook } from './paystack.js'
 
 const orderStore = {
   findUnique: mock(),
@@ -21,7 +21,7 @@ mock.module('../lib/db', () => ({
     },
   }),
 }))
-const { default: app } = await import('../index')
+const { default: app } = await import('../index.js')
 
 const pricing = { perSubjectKobo: 150_000, bundleKobo: 650_000 }
 const jamb = ['english-language', 'physics', 'chemistry', 'biology']
@@ -115,7 +115,7 @@ test('OpenAPI exposes commerce and existing authentication endpoints', async () 
 })
 
 test('concurrent confirmations queue one email and retain the paid order', async () => {
-  const { confirmPayment } = await import('./orders')
+  const { confirmPayment } = await import('./orders.js')
   const reference = 'EK-12345678-1234-1234-1234-123456789012'
   const order = { id: 'test-order', reference, amountKobo: 300_000, currency: 'NGN', status: 'pending' }
   const readOrder = orderStore.findUnique.mockImplementation(async () => ({ ...order }) as never)
@@ -153,7 +153,7 @@ test('concurrent confirmations queue one email and retain the paid order', async
 })
 
 test('only the owner can retrieve the paid invite', async () => {
-  const { auth } = await import('../lib/auth')
+  const { auth } = await import('../lib/auth.js')
   const id = '507f1f77bcf86cd799439011'
   const order = { id, ownerId: 'owner', serviceId: 'jamb', status: 'pending' }
   const session = spyOn(auth.api, 'getSession').mockResolvedValue({ user: { id: 'other' } } as never)
@@ -181,7 +181,7 @@ test('only the owner can retrieve the paid invite', async () => {
 })
 
 test('checkout rejects a stale total and reuses the saved Paystack URL', async () => {
-  const { auth } = await import('../lib/auth')
+  const { auth } = await import('../lib/auth.js')
   const session = spyOn(auth.api, 'getSession').mockResolvedValue({
     user: { id: 'buyer', email: 'buyer@example.com' },
   } as never)
@@ -249,7 +249,7 @@ test('checkout rejects a stale total and reuses the saved Paystack URL', async (
 })
 
 test('checkout with a lost provider URL reconciles without reinitializing its reference', async () => {
-  const { startPayment } = await import('./orders')
+  const { startPayment } = await import('./orders.js')
   const order = {
     id: 'test-order', status: 'pending', reference: 'EK-lost', amountKobo: 300_000,
     currency: 'NGN', paymentUrl: null, initializationUntil: new Date(0),
@@ -322,7 +322,7 @@ test('subject pricing returns a fragment to htmx and a full page to standard for
 })
 
 test('web checkout preserves the chosen plan through sign-in and reconfirms a changed price', async () => {
-  const { auth } = await import('../lib/auth')
+  const { auth } = await import('../lib/auth.js')
   const secret = process.env.BETTER_AUTH_SECRET
   const apiOrigin = process.env.COMMERCE_API_ORIGIN
   const origin = new URL(process.env.BETTER_AUTH_URL || 'http://localhost').origin
@@ -381,7 +381,7 @@ test('web checkout preserves the chosen plan through sign-in and reconfirms a ch
 })
 
 test('web order status and callback keep paid invites scoped to the signed-in owner', async () => {
-  const { auth } = await import('../lib/auth')
+  const { auth } = await import('../lib/auth.js')
   const session = spyOn(auth.api, 'getSession').mockResolvedValue(null)
   const id = '507f1f77bcf86cd799439011'
   const reference = 'EK-12345678-1234-1234-1234-123456789012'
@@ -423,7 +423,7 @@ test('web order status and callback keep paid invites scoped to the signed-in ow
 })
 
 test('checkout preserves subjects and explains an Atlas outage without showing prices', async () => {
-  const { Prisma } = await import('../generated/prisma/client')
+  const { Prisma } = await import('../generated/prisma/client.js')
   serviceStore.findUnique.mockRejectedValue(new Prisma.PrismaClientKnownRequestError(
     'Server selection timeout: No available servers',
     { code: 'P2010', clientVersion: '6.19.3' },
@@ -470,7 +470,7 @@ test('JAMB checks the selection before looking up pricing and distinguishes miss
 })
 
 test('an admin can activate JAMB with the default package price and no per-subject price', async () => {
-  const { auth } = await import('../lib/auth')
+  const { auth } = await import('../lib/auth.js')
   const session = spyOn(auth.api, 'getSession').mockResolvedValue({ user: { id: 'jamb-admin', role: 'admin' } } as never)
   const inviteUrl = 'https://chat.whatsapp.com/example'
   const submit = (config: object) => app.request('/api/admin/services/jamb', {
@@ -491,7 +491,7 @@ test('an admin can activate JAMB with the default package price and no per-subje
 })
 
 test('frontend admin pages and form mutations require the admin role', async () => {
-  const { auth } = await import('../lib/auth')
+  const { auth } = await import('../lib/auth.js')
   const session = spyOn(auth.api, 'getSession').mockResolvedValue(null)
   const origin = new URL(process.env.BETTER_AUTH_URL || process.env.COMMERCE_API_ORIGIN || 'http://localhost').origin
   const send = (path: string, post = false, requestOrigin = origin) => app.request(origin + path, post ? {

@@ -1,6 +1,6 @@
 import * as v from 'valibot'
-import { db } from '../lib/db'
-import { catalog, jambPackageKobo, type ServiceId } from './catalog'
+import { db } from '../lib/db.js'
+import { catalog, jambPackageKobo, type ServiceId } from './catalog.js'
 
 const amount = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(Math.floor(2147483647 / 9)))
 const configSchema = v.strictObject({

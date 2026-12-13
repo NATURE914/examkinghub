@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { db } from '../lib/db'
-import { catalog, serviceIds } from './catalog'
-import { createInviteMailer } from './invite-email'
+import { db } from '../lib/db.js'
+import { catalog, serviceIds } from './catalog.js'
+import { createInviteMailer } from './invite-email.js'
 
 const maxAttempts = 5
 const leaseMs = 120_000

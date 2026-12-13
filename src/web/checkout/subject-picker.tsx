@@ -1,7 +1,7 @@
-import { catalog, type getPlanOptions, type ServiceId } from '../../commerce/catalog'
-import { Layout } from '../layout'
+import { catalog, type getPlanOptions, type ServiceId } from '../../commerce/catalog.js'
+import { Layout } from '../layout.js'
 
-import { formatKobo } from '../money'
+import { formatKobo } from '../money.js'
 
 export function Quote({ options, message, packageOnly = false }: { options?: ReturnType<typeof getPlanOptions>; message?: string; packageOnly?: boolean }) {
   return <div id="quote" class="quote" aria-live="polite">

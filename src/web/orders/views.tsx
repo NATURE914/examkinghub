@@ -1,7 +1,7 @@
-import type { orderDetail, orderSummary } from '../../commerce/orders'
-import { catalog, serviceIds } from '../../commerce/catalog'
-import { Layout } from '../layout'
-import { formatKobo } from '../money'
+import type { orderDetail, orderSummary } from '../../commerce/orders.js'
+import { catalog, serviceIds } from '../../commerce/catalog.js'
+import { Layout } from '../layout.js'
+import { formatKobo } from '../money.js'
 
 const states: Record<string, string> = {
   pending: 'Payment pending', paid: 'Payment confirmed', failed: 'Payment failed',

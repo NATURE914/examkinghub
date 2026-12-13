@@ -1,18 +1,19 @@
+import { readFile } from 'node:fs/promises'
 import { Hono } from 'hono'
-import { Layout } from './layout'
-import { HomePage } from './public/home'
-import { InfoPage, information } from './public/info'
-import { ServicesPage } from './public/services'
-import { webAdminRoutes } from './admin/routes'
-import { accountRoutes } from './auth/routes'
-import { webOrderRoutes } from './orders/routes'
-import { checkoutRoutes } from './checkout/routes'
+import { Layout } from './layout.js'
+import { HomePage } from './public/home.js'
+import { InfoPage, information } from './public/info.js'
+import { ServicesPage } from './public/services.js'
+import { webAdminRoutes } from './admin/routes.js'
+import { accountRoutes } from './auth/routes.js'
+import { webOrderRoutes } from './orders/routes.js'
+import { checkoutRoutes } from './checkout/routes.js'
 
 const assets = {
-  '/assets/subject-picker.js': new URL('../../public/assets/subject-picker.js', import.meta.url),
-  '/assets/site.css': new URL('../../public/assets/site.css', import.meta.url),
-  '/assets/exam-king.jpg': new URL('../../public/assets/exam-king.jpg', import.meta.url),
-  '/assets/htmx.min.js': new URL('../../node_modules/htmx.org/dist/htmx.min.js', import.meta.url),
+  '/assets/subject-picker.js': { url: new URL('../../public/assets/subject-picker.js', import.meta.url), type: 'application/javascript; charset=utf-8' },
+  '/assets/site.css': { url: new URL('../../public/assets/site.css', import.meta.url), type: 'text/css; charset=utf-8' },
+  '/assets/exam-king.jpg': { url: new URL('../../public/assets/exam-king.jpg', import.meta.url), type: 'image/jpeg' },
+  '/assets/htmx.min.js': { url: new URL('../../node_modules/htmx.org/dist/htmx.min.js', import.meta.url), type: 'application/javascript; charset=utf-8' },
 }
 
 export const webRoutes = new Hono()
@@ -27,6 +28,16 @@ for (const [path, content] of Object.entries(information)) {
   webRoutes.get(path, c => c.html(<Layout title={content.title} active={path}><InfoPage {...content} /></Layout>))
 }
 
-for (const [path, url] of Object.entries(assets)) {
-  webRoutes.get(path, () => new Response(Bun.file(url), { headers: { 'Cache-Control': 'public, max-age=3600' } }))
+for (const [path, { url, type }] of Object.entries(assets)) {
+  webRoutes.get(path, async c => {
+    try {
+      const bytes = await readFile(url)
+      return new Response(new Uint8Array(bytes), {
+        headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=3600' },
+      })
+    } catch (error) {
+      if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return c.notFound()
+      throw error
+    }
+  })
 }

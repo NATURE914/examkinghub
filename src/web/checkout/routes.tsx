@@ -1,14 +1,14 @@
 import { Hono } from 'hono'
 import type { Context } from 'hono'
-import { getSession } from '../../commerce/access'
-import { getPlanOptions, getSelectedSubjects, serviceIds, type ServiceId } from '../../commerce/catalog'
-import { checkoutOrder } from '../../commerce/checkout'
-import { db } from '../../lib/db'
-import { Prisma } from '../../generated/prisma/client'
-import { privatePage, sameOrigin, signInPath } from '../browser'
-import { createDraft, readDraft, saveDraft } from './draft'
-import { Review } from './review'
-import { Quote, SubjectPage } from './subject-picker'
+import { getSession } from '../../commerce/access.js'
+import { getPlanOptions, getSelectedSubjects, serviceIds, type ServiceId } from '../../commerce/catalog.js'
+import { checkoutOrder } from '../../commerce/checkout.js'
+import { db } from '../../lib/db.js'
+import { Prisma } from '../../generated/prisma/client.js'
+import { privatePage, sameOrigin, signInPath } from '../browser.js'
+import { createDraft, readDraft, saveDraft } from './draft.js'
+import { Review } from './review.js'
+import { Quote, SubjectPage } from './subject-picker.js'
 
 async function getQuote(c: Context, id: ServiceId) {
   const body = await c.req.parseBody({ all: true })

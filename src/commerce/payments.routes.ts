@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
-import { commerceOperation } from './docs'
-import { confirmPayment, PaymentMismatchError } from './orders'
-import { verifyWebhook } from './paystack'
+import { commerceOperation } from './docs.js'
+import { confirmPayment, PaymentMismatchError } from './orders.js'
+import { verifyWebhook } from './paystack.js'
 
 const referencePattern = /^EK-[a-f0-9-]{36}$/
 

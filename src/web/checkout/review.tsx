@@ -1,7 +1,7 @@
-import { catalog } from '../../commerce/catalog'
-import { Layout } from '../layout'
-import { formatKobo } from '../money'
-import type { Draft } from './draft'
+import { catalog } from '../../commerce/catalog.js'
+import { Layout } from '../layout.js'
+import { formatKobo } from '../money.js'
+import type { Draft } from './draft.js'
 
 export function Review({ draft, message }: { draft: Draft; message?: string }) {
   const service = catalog[draft.serviceId]

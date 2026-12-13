@@ -1,7 +1,7 @@
 import { getSignedCookie, setSignedCookie } from 'hono/cookie'
 import type { Context } from 'hono'
-import type { Plan, ServiceId } from '../../commerce/catalog'
-import { draftIdPattern } from '../browser'
+import type { Plan, ServiceId } from '../../commerce/catalog.js'
+import { draftIdPattern } from '../browser.js'
 
 const lifetime = 30 * 60
 const cookieName = 'examking_checkout'

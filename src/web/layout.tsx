@@ -1,6 +1,6 @@
 import type { Child } from 'hono/jsx'
 import { html } from 'hono/html'
-import { Brand } from './components/brand'
+import { Brand } from './components/brand.js'
 
 const links = [
   ['/', 'Home'], ['/about', 'About Us'], ['/services', 'Our Services'],

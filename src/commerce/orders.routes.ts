@@ -1,11 +1,11 @@
 import { Hono } from 'hono'
-import { commerceOperation, orderIdParameter } from './docs'
+import { commerceOperation, orderIdParameter } from './docs.js'
 import * as v from 'valibot'
-import { db } from '../lib/db'
-import { getSession } from './access'
-import { serviceIds } from './catalog'
-import { checkoutOrder, checkoutSchema } from './checkout'
-import { confirmPayment, PaymentMismatchError, orderDetail, orderSummary } from './orders'
+import { db } from '../lib/db.js'
+import { getSession } from './access.js'
+import { serviceIds } from './catalog.js'
+import { checkoutOrder, checkoutSchema } from './checkout.js'
+import { confirmPayment, PaymentMismatchError, orderDetail, orderSummary } from './orders.js'
 
 export const ordersRoutes = new Hono<{ Variables: { ownerId: string; email: string } }>()
   .use('/api/orders/*', async (c, next) => {

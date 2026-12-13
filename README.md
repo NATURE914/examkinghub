@@ -101,8 +101,8 @@ configured test services and Gmail inbox.
 ## Vercel
 
 Use the Hono framework preset and the directory containing `vercel.json` as
-the project root. The deployment uses the Bun runtime and runs Prisma client
-generation before type-checking the app. Set `DATABASE_URL` in Vercel for
+the project root. The deployment uses Node.js 22 for functions. Bun installs the locked
+dependencies and runs Prisma client generation before type-checking the app. Set `DATABASE_URL` in Vercel for
 the deployment environment, including the database path. Set
 `BETTER_AUTH_URL` and `COMMERCE_API_ORIGIN` to the deployed HTTPS origin.
 
