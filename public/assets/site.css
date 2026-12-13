@@ -55,6 +55,7 @@ h1, h2 { font-weight: 850; letter-spacing: -.035em; line-height: 1.12; }
 .card-action { display: inline-block; margin-top: .65rem; color: var(--blue); font-size: .91rem; font-weight: 700; }
 .reading { max-width: 48rem; }
 .reading ul { padding-inline-start: 1.2rem; }
+.reading h2 { margin-top: 2rem; font-size: 1.25rem; letter-spacing: -.02em; }
 .back-link { display: inline-block; margin-bottom: 1.5rem; }
 fieldset { padding: 0; border: 0; margin: 0; }
 .subject-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .8rem; }

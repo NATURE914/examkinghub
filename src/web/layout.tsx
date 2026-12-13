@@ -36,7 +36,7 @@ export function Layout({ title, active, children }: { title: string; active?: st
       <main id="main">{children}</main>
       <footer class="site-footer"><div class="wrap footer-row">
         <Brand />
-        <nav aria-label="Footer"><a href="/services">Our Services</a><a href="/contact">Contact</a></nav>
+        <nav aria-label="Footer"><a href="/services">Our Services</a><a href="/contact">Contact</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav>
       </div></footer>
     </body>
   </html>}`
