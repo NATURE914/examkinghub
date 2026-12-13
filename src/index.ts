@@ -3,8 +3,14 @@ import { describeRoute, generateSpecs, resolver, validator } from 'hono-openapi'
 import { Scalar } from '@scalar/hono-api-reference'
 import {responseSchema,querySchema} from "./lib/valibot"
 import { auth } from './lib/auth'
+import { catalogRoutes } from './commerce/catalog.routes'
+import { ordersRoutes } from './commerce/orders.routes'
+import { paymentsRoutes } from './commerce/payments.routes'
 
 const app = new Hono()
+app.route('/', catalogRoutes)
+app.route('/', ordersRoutes)
+app.route('/', paymentsRoutes)
 
 const authBasePath = '/api/auth'
 app.on(['POST', 'GET'], `${authBasePath}/*`, (c) => auth.handler(c.req.raw))
@@ -33,12 +39,12 @@ app.get('/openapi', async (c) => {
   const apiSpec = await generateSpecs(app, {
     documentation: {
       info: {
-        title: 'Hono API',
+        title: 'Exam King API',
         version: '1.0.0',
-        description: 'Greeting API',
+        description: 'Exam services, checkout, and payment fulfillment',
       },
       servers: [
-        { url: 'http://localhost:3000', description: 'Local Server' },
+        { url: process.env.COMMERCE_API_ORIGIN ?? 'http://localhost:3000', description: 'Local Server' },
       ],
     },
   }, c)
