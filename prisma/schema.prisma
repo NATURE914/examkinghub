@@ -79,7 +79,7 @@ model Verification {
 
 model ServiceConfig {
   id             String @id @map("_id")
-  perSubjectKobo Int
+  perSubjectKobo Int?
   bundleKobo     Int?
   inviteUrl      String
 }

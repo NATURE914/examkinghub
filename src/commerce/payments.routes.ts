@@ -21,6 +21,8 @@ export const paymentsRoutes = new Hono()
         url.searchParams.set('orderId', order.id)
         return c.redirect(url.href, 303)
       }
+      c.header('Vary', 'Accept')
+      if (c.req.header('Accept')?.includes('text/html')) return c.redirect('/orders/' + order.id, 303)
       return c.json({ orderId: order.id, status: order.status })
     } catch (error) {
       if (error instanceof PaymentMismatchError) return c.json({ error: 'Payment does not match order' }, 409)
