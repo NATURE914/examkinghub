@@ -141,7 +141,6 @@ fieldset { padding: 0; border: 0; margin: 0; }
 .subject-name { font: 600 1.02rem/1.25 Poppins, sans-serif; }
 .tick { position: absolute; top: 14px; right: 14px; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--line); display: grid; place-items: center; font-size: .75rem; color: transparent; transition: all .2s; }
 .subject:has(:checked) .tick { background: var(--royal); border-color: var(--royal); color: #fff; }
-.subject-count { color: var(--muted); margin-top: 1rem; }
 .quote { margin: 1.2rem 0; padding: 16px 20px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); }
 .quote dl, .quote dd { margin: 0; }
 .quote dl > div { display: flex; justify-content: space-between; gap: 1rem; }
@@ -262,3 +261,23 @@ a.qc:hover { border-color: var(--royal); }
   .contact-list li { flex-direction: column; gap: 2px; }
 }
 @media (max-width: 420px) { .subject-grid { grid-template-columns: 1fr; } }
+
+/* "Which exam?" chooser (native popover) */
+.chooser { width: min(92vw, 440px); margin: auto; padding: 28px; border: 0; border-radius: 20px; background: var(--surface); color: var(--text); box-shadow: 0 30px 80px rgba(0, 0, 0, .5); }
+.chooser::backdrop { background: rgba(5, 12, 30, .72); }
+.chooser h2 { font-size: 1.3rem; margin-bottom: 4px; }
+.chooser p { color: var(--muted); font-size: .9rem; margin-bottom: 18px; }
+.chooser-list { display: grid; gap: 12px; margin-bottom: 16px; }
+.chooser-close { position: absolute; top: 14px; right: 16px; background: none; border: 0; font-size: 1.2rem; color: var(--muted); cursor: pointer; }
+
+/* Subject selection summary bar */
+.pick { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px; box-shadow: var(--shadow); position: sticky; bottom: 16px; z-index: 5; }
+.pick p { font-weight: 600; }
+.pick small { display: block; color: var(--muted); font-weight: 400; font-size: .85rem; }
+.pick .button:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+/* Plan descriptions */
+.plan-text { display: grid; gap: 2px; }
+.plan-text b { font-family: Poppins, sans-serif; font-weight: 600; }
+.plan-text small { color: var(--muted); font-size: .84rem; }
+@media (max-width: 600px) { .pick .button { width: 100%; } }

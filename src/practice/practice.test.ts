@@ -67,3 +67,12 @@ test('unknown subjects and questions are rejected', async () => {
   })
   expect(response.status).toBe(400)
 })
+
+test('checkout plan descriptions match the client wording and compute the bundle break-even', async () => {
+  const { planDescription } = await import('../web/checkout/review.js')
+  const neco = { serviceId: 'neco' as const, options: { selected: 450_000, bundle: 650_000 } }
+  expect(planDescription(neco, 'selected', 3)).toBe('₦1,500.00 per subject. Pay to join the VIP group.')
+  expect(planDescription(neco, 'bundle', 3)).toBe('Up to 9 subjects at one flat price. Cheaper from 5 subjects up.')
+  expect(planDescription({ serviceId: 'jamb', options: { bundle: 4_500_000 } }, 'bundle', 4))
+    .toBe('One price for the 4 subjects required for UTME. Pay to join the VIP group.')
+})

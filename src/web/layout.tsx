@@ -1,6 +1,7 @@
 import type { Child } from 'hono/jsx'
 import { html } from 'hono/html'
 import { Brand } from './components/brand.js'
+import { asset } from './assets.js'
 
 const links = [
   ['/', 'Home'], ['/about', 'About Us'], ['/services', 'Our Services'], ['/practice', 'Practice'],
@@ -25,9 +26,9 @@ export function Layout({ title, active, children }: { title: string; active?: st
       <link rel="preconnect" href="https://fonts.googleapis.com" />
       <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
       <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&family=Inter:wght@400;500;600&display=swap" />
-      <link rel="stylesheet" href="/assets/site.css" />
-      <script src="/assets/htmx.min.js" defer></script>
-      <script src="/assets/site.js" defer></script>
+      <link rel="stylesheet" href={asset('/assets/site.css')} />
+      <script src={asset('/assets/htmx.min.js')} defer></script>
+      <script src={asset('/assets/site.js')} defer></script>
     </head>
     <body>
       <a class="skip-link" href="#main">Skip to content</a>

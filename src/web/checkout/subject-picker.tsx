@@ -2,6 +2,7 @@ import { catalog, type getPlanOptions, type ServiceId } from '../../commerce/cat
 import { Layout } from '../layout.js'
 
 import { formatKobo } from '../money.js'
+import { asset } from '../assets.js'
 import { Icon, subjectIcons } from '../components/icons.js'
 
 export function Quote({ options, message, packageOnly = false }: { options?: ReturnType<typeof getPlanOptions>; message?: string; packageOnly?: boolean }) {
@@ -14,6 +15,25 @@ export function Quote({ options, message, packageOnly = false }: { options?: Ret
   </div>
 }
 
+const intros: Record<ServiceId, string> = {
+  waec: 'Select the subjects you are writing in WAEC (WASSCE). Choose up to nine.',
+  neco: 'Select the subjects you are writing in NECO (SSCE). Choose up to nine.',
+  jamb: 'Select the four subjects you are writing in UTME. Use of English is compulsory, so include English Language.',
+  midnight: 'Select the subjects you want midnight papers for. Choose up to nine.',
+}
+
+const emptyHints: Record<ServiceId, string> = {
+  waec: 'Select at least one to continue.',
+  neco: 'Select at least one to continue.',
+  jamb: 'Select four subjects, including English Language.',
+  midnight: 'Select at least one to continue.',
+}
+
+function SelectionSummary({ labels, hint }: { labels: string[]; hint: string }) {
+  if (!labels.length) return <>No subjects selected yet<small>{hint}</small></>
+  return <>{labels.length} {labels.length === 1 ? 'subject' : 'subjects'} selected<small>{labels.join(', ')}</small></>
+}
+
 export function SubjectPage({ id, selected = [], options, message }: {
   id: ServiceId; selected?: string[]; options?: ReturnType<typeof getPlanOptions>; message?: string
 }) {
@@ -22,9 +42,9 @@ export function SubjectPage({ id, selected = [], options, message }: {
   return <Layout title={service.label} active="/services"><section class="wrap page">
     <a class="back-link" href="/services">← All services</a>
     <div class="page-heading"><h1>{service.label}</h1>
-      <p>{id === 'jamb' ? 'Choose exactly four subjects, including English Language.' : 'Choose up to nine subjects.'}</p>
+      <p>{intros[id]}</p>
     </div>
-    <script src="/assets/subject-picker.js" defer></script>
+    <script src={asset('/assets/subject-picker.js')} defer></script>
     <form data-subject-limit={service.max} method="post" action={`/services/${id}/draft`} hx-post={path} hx-trigger="change" hx-target="#quote" hx-swap="outerHTML" hx-sync="this:replace">
       <fieldset><legend class="sr-only">Choose subjects</legend><div class="subject-grid">
         {service.subjects.map(subject => <label class="subject">
@@ -34,9 +54,13 @@ export function SubjectPage({ id, selected = [], options, message }: {
           <span class="subject-name">{subject.label}</span>
         </label>)}
       </div></fieldset>
-      <p class="subject-count" data-subject-count="" aria-live="polite">{selected.length} of {service.max} subjects selected</p>
       <Quote packageOnly={id === 'jamb'} options={options} message={options ? undefined : message ?? 'Select your subjects to see pricing.'} />
-      <button class="button" type="submit">Continue</button>
+      <div class="pick">
+        <p data-subject-summary="" data-empty-hint={emptyHints[id]} aria-live="polite">
+          <SelectionSummary labels={service.subjects.filter(subject => selected.includes(subject.id)).map(subject => subject.label)} hint={emptyHints[id]} />
+        </p>
+        <button class="button" type="submit">Continue</button>
+      </div>
     </form>
   </section></Layout>
 }

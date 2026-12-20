@@ -1,7 +1,22 @@
-import { catalog } from '../../commerce/catalog.js'
+import { catalog, type Plan } from '../../commerce/catalog.js'
 import { Layout } from '../layout.js'
 import { formatKobo } from '../money.js'
 import type { Draft } from './draft.js'
+
+export function planDescription(draft: Pick<Draft, 'serviceId' | 'options'>, plan: Plan, count: number) {
+  const { max } = catalog[draft.serviceId]
+  if (draft.serviceId === 'jamb') return 'One price for the 4 subjects required for UTME. Pay to join the VIP group.'
+  if (plan === 'selected') {
+    const perSubject = (draft.options.selected ?? 0) / Math.max(count, 1)
+    return `${formatKobo(perSubject)} per subject. Pay to join the VIP group.`
+  }
+  const bundle = draft.options.bundle ?? 0
+  const perSubject = draft.options.selected !== undefined ? draft.options.selected / Math.max(count, 1) : 0
+  // The first subject count at which paying per subject would cost more than the bundle.
+  const cheaperFrom = perSubject > 0 ? Math.floor(bundle / perSubject) + 1 : 0
+  return `Up to ${max} subjects at one flat price.` +
+    (cheaperFrom > 1 && cheaperFrom <= max ? ` Cheaper from ${cheaperFrom} subjects up.` : '')
+}
 
 export function Review({ draft, message }: { draft: Draft; message?: string }) {
   const service = catalog[draft.serviceId]
@@ -20,7 +35,10 @@ export function Review({ draft, message }: { draft: Draft; message?: string }) {
             if (amount === undefined) return null
             return <label class="plan-option">
               <input type="radio" name="plan" value={plan} checked={draft.preferredPlan === plan} required />
-              <span>{plan === 'selected' ? `${subjects.length} selected ${subjects.length === 1 ? 'subject' : 'subjects'}` : draft.serviceId === 'jamb' ? '4-subject package' : 'Bundle'}</span>
+              <span class="plan-text">
+                <b>{plan === 'selected' ? `${subjects.length} selected ${subjects.length === 1 ? 'subject' : 'subjects'}` : draft.serviceId === 'jamb' ? '4-subject package' : 'Bundle'}</b>
+                <small>{planDescription(draft, plan, subjects.length)}</small>
+              </span>
               <strong>{formatKobo(amount)}</strong>
             </label>
           })}
