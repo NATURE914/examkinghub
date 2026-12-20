@@ -314,7 +314,9 @@ test('checkout with a lost provider URL reconciles without reinitializing its re
 
 test('public pages and all subject pickers have independent HTML URLs', async () => {
   for (const [url, heading] of [
-    ['/', 'Your success'], ['/services', 'Examination Services'], ['/about', 'About Us'],
+    ['/', 'YOUR SUCCESS STARTS HERE.'], ['/practice', 'Practice Questions'],
+    ['/practice/english', 'English Language'], ['/registration-guidance', 'Mistakes to avoid'],
+    ['/exam-updates', 'Proposed 2027 timetable'], ['/services', 'Examination Services'], ['/about', 'About Us'],
     ['/cards', 'Scratch Cards and Tokens'], ['/contact', 'Contact'],
     ['/services/waec', 'WAEC Support'], ['/services/neco', 'NECO Support'],
     ['/services/jamb', 'JAMB Support'], ['/services/midnight', 'Midnight Papers'],
@@ -326,7 +328,8 @@ test('public pages and all subject pickers have independent HTML URLs', async ()
     expect(body).toContain(heading)
   }
   expect((await app.request('/services/unknown')).status).toBe(404)
-  for (const url of ['/assets/site.css', '/assets/exam-king.jpg', '/assets/htmx.min.js']) {
+  expect((await app.request('/study-resources')).headers.get('Location')).toBe('/practice')
+  for (const url of ['/assets/site.css', '/assets/site.js', '/assets/exam-king.jpg', '/assets/htmx.min.js']) {
     expect((await app.request(url)).status).toBe(200)
   }
 })
